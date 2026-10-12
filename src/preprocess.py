@@ -34,6 +34,33 @@ def find_target_column(df):
             return match
     return None
 
+from sklearn.model_selection import train_test_split
+
+def split_train_test(df, feature_cols, target_col, test_size=0.2, random_state=42):
+    X = df[feature_cols].copy()
+    y = df[target_col].astype(float).copy()
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+    )
+
+    return X_train, X_test, y_train, y_test
+
+
+def fit_cluster_labels(X_train, X_test, n_clusters=4, random_state=42):
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+
+    km = KMeans(n_clusters=n_clusters, random_state=random_state, n_init=25)
+    train_labels = km.fit_predict(X_train_scaled) + 1
+    test_labels = km.predict(X_test_scaled) + 1
+
+    return train_labels, test_labels, scaler, km
+
 def _resolve_alias_columns(df, col_map):
     rename_map = {}
     for raw_name, canonical_name in col_map.items():

@@ -93,20 +93,43 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         target_col="ETAU",
     )
 
+    # 80/20 split first: no leakage
+    train_idx, test_idx = train_test_split(
+        np.arange(len(work)),
+        test_size=0.2,
+        random_state=42,
+    )
+
     X = work[selected_features].copy()
+    y = work[target_col].astype(float).copy()
+
+    X_train = X.iloc[train_idx].copy()
+    X_test = X.iloc[test_idx].copy()
+    y_train = y.iloc[train_idx].copy()
+    y_test = y.iloc[test_idx].copy()
+
     scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
 
+    # fit KMeans only on training set
     kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=25)
-    work["Cluster_Label"] = kmeans.fit_predict(X_scaled) + 1
+    train_clusters = kmeans.fit_predict(X_train_scaled) + 1
+    test_clusters = kmeans.predict(X_test_scaled) + 1
 
-    sil_score = silhouette_score(X_scaled, work["Cluster_Label"])
+    # apply learned cluster labels to full dataset for plotting/reporting
+    work = work.copy()
+    work["Cluster_Label"] = np.nan
+    work.iloc[train_idx, work.columns.get_loc("Cluster_Label")] = train_clusters
+    work.iloc[test_idx, work.columns.get_loc("Cluster_Label")] = test_clusters
+
+    sil_score = silhouette_score(X_train_scaled, train_clusters)
     cluster_counts = work["Cluster_Label"].value_counts().sort_index()
 
     print("================ CLUSTERING SANITY CHECK ================")
     print(f"Regime: {regime_name}")
     print(f"Features used: {selected_features}")
-    print(f"Silhouette Score: {sil_score:.3f}")
+    print(f"Silhouette Score (train set only): {sil_score:.3f}")
     if sil_score > 0.5:
         print(" -> Assessment: Strong, well-separated cluster structure.")
     elif sil_score > 0.25:
@@ -137,12 +160,9 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
 
     # Plot 2: RF prediction of target
     if target_col in work.columns:
-        X_model = work[selected_features].copy()
-        y_model = work[target_col].astype(float)
-
-        X_train, X_test, y_train, y_test = train_test_split(
-            X_model, y_model, test_size=0.2, random_state=42
-        )
+        # Keep cluster label out of ETAU prediction feature set
+        X_model_train = X_train.copy()
+        X_model_test = X_test.copy()
 
         rf = RandomForestRegressor(
             n_estimators=400,
@@ -151,14 +171,14 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
             min_samples_leaf=2,
             n_jobs=-1,
         )
-        rf.fit(X_train, y_train)
+        rf.fit(X_model_train, y_train)
 
-        y_pred = rf.predict(X_test)
+        y_pred = rf.predict(X_model_test)
         eta_r2 = r2_score(y_test, y_pred)
         eta_rmse = np.sqrt(mean_squared_error(y_test, y_pred))
 
-        print(f"\n{target_col} prediction using KMeans clusters: R^2 = {eta_r2:.3f}")
-        print(f"{target_col} prediction using KMeans clusters: RMSE = {eta_rmse:.3f}")
+        print(f"\n{target_col} prediction using original features only: R^2 = {eta_r2:.3f}")
+        print(f"{target_col} prediction using original features only: RMSE = {eta_rmse:.3f}")
 
         plt.figure(figsize=(7, 6))
         plt.scatter(y_test, y_pred, s=40, alpha=0.7, color="tab:blue")
@@ -181,9 +201,10 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         plt.tight_layout()
         plt.show()
 
-    # PCA visualizations: pairwise 2D plots + PC3 as color
+    # PCA uses the same train-only clustering logic, but applied to the full dataframe
+    X_full_scaled = scaler.transform(X)
     pca = PCA(n_components=3)
-    pca_coords = pca.fit_transform(X_scaled)
+    pca_coords = pca.fit_transform(X_full_scaled)
     explained = pca.explained_variance_ratio_ * 100
     total_var = explained.sum()
 
@@ -229,12 +250,11 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
 
     # PCA plot with shapes as the 3rd component
     fig, ax = plt.subplots(figsize=(8, 6))
-
     marker_cycle = ["s", "o", "D", "^"]
     cluster_labels = sorted(work["Cluster_Label"].unique())
     marker_map = {
-    label: marker_cycle[i % len(marker_cycle)]
-    for i, label in enumerate(cluster_labels)
+        label: marker_cycle[i % len(marker_cycle)]
+        for i, label in enumerate(cluster_labels)
     }
 
     for cl in cluster_labels:
@@ -261,10 +281,6 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
     plt.legend()
     plt.show()
 
-
-
-
-    # PCA loadings table
     pca_table = pd.DataFrame(
         pca.components_,
         columns=selected_features,
