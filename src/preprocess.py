@@ -172,11 +172,29 @@ def plot_correlation_matrix(df, cols=None, title="Correlation Matrix"):
     if cols is None:
         cols = df.select_dtypes(include=[np.number]).columns.tolist()
 
-    cols = list(cols) + ['ETAU']
-    corr = df[cols].corr(method= "spearman")
+    if "ETAU" in df.columns and "ETAU" not in cols:
+        cols = list(cols) + ["ETAU"]
+
+    corr = df[cols].corr(method="spearman")
+
     plt.figure(figsize=(10, 8))
-    sns.heatmap(corr, annot=True, cmap="coolwarm", center = 0, vmin =-1, vmax = 1, fmt=".2f", linewidths = 0.5)
-    plt.title(title)
+    ax = sns.heatmap(
+        corr,
+        annot=True,
+        cmap="coolwarm",
+        center=0,
+        vmin=-1,
+        vmax=1,
+        fmt=".2f",
+        linewidths=0.5,
+        cbar=True,
+        annot_kws={"fontsize": 18},   # only the number font size
+    )
+
+    # leave the rest of the plot styling alone
+    ax.set_xticklabels(ax.get_xticklabels(), fontsize=12)
+    ax.set_yticklabels(ax.get_yticklabels(), fontsize=12)
+    plt.title(title, fontsize=30)
     plt.tight_layout()
     plt.show()
 

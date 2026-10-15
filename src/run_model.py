@@ -185,17 +185,20 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         min_v = min(y_test.min(), y_pred.min())
         max_v = max(y_test.max(), y_pred.max())
         plt.plot([min_v, max_v], [min_v, max_v], "r--", lw=1.5, label="1:1 line")
-        plt.xlabel(f"Actual {target_col}")
-        plt.ylabel(f"Predicted {target_col}")
-        plt.title(f"{regime_name}: {target_col} predicted vs actual")
+        plt.xlabel(f"Actual {target_col}", fontsize=14)
+        plt.ylabel(f"Predicted {target_col}", fontsize=14)
+        plt.title(f"{regime_name}: {target_col} predicted vs actual", fontsize=16)
         plt.grid(alpha=0.25)
-        plt.legend()
+        plt.legend(fontsize=12)
+        plt.xticks(fontsize=11)
+        plt.yticks(fontsize=11)
         plt.text(
             0.02, 0.98,
             f"R² = {eta_r2:.3f}\nRMSE = {eta_rmse:.3f}",
             transform=plt.gca().transAxes,
             va="top",
             ha="left",
+            fontsize=12,
             bbox=dict(boxstyle="round,pad=0.35", facecolor="white", alpha=0.9),
         )
         plt.tight_layout()
