@@ -11,6 +11,8 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score, r2_score, mean_squared_error
 from sklearn.ensemble import RandomForestRegressor
 
+
+
 CSV_PATH = "/Users/aldensantoso/Documents/plasma_research/ML Project/combined_plasma_data_clean_clean.csv"
 
 def _norm(s):
@@ -75,7 +77,13 @@ def _cluster_summary_table(work, target_col, selected_features):
     )
     return cluster_summary
 
-def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH, n_clusters=4):
+def run_analysis(
+    feature_cols=None,
+    regime_name="controlled",
+    csv_path=CSV_PATH,
+    n_clusters=4,
+    include_cluster_label=False,
+):
     if feature_cols is None:
         feature_cols = [
             "BZXR",
@@ -93,10 +101,10 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         target_col="ETAU",
     )
 
-    # 80/20 split first: no leakage
+    # 70/30 split first: no leakage
     train_idx, test_idx = train_test_split(
         np.arange(len(work)),
-        test_size=0.2,
+        test_size=0.3,
         random_state=42,
     )
 
@@ -160,9 +168,12 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
 
     # Plot 2: RF prediction of target
     if target_col in work.columns:
-        # Keep cluster label out of ETAU prediction feature set
         X_model_train = X_train.copy()
         X_model_test = X_test.copy()
+
+        if include_cluster_label:
+            X_model_train["Cluster_Label"] = train_clusters
+            X_model_test["Cluster_Label"] = test_clusters
 
         rf = RandomForestRegressor(
             n_estimators=400,
@@ -177,8 +188,16 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         eta_r2 = r2_score(y_test, y_pred)
         eta_rmse = np.sqrt(mean_squared_error(y_test, y_pred))
 
-        print(f"\n{target_col} prediction using original features only: R^2 = {eta_r2:.3f}")
-        print(f"{target_col} prediction using original features only: RMSE = {eta_rmse:.3f}")
+        n = len(y_test)
+        k = X_model_train.shape[1]  # actual number of predictors passed to the model
+        adjusted_r2 = 1 - ((1 - eta_r2) * (n - 1) / (n - k - 1))
+
+        print(f"R-squared:          {eta_r2:.4f}")
+        print(f"Adjusted R-squared: {adjusted_r2:.4f}")
+
+        label_text = "with cluster label" if include_cluster_label else "without cluster label"
+        print(f"\n{target_col} prediction {label_text}: R² = {eta_r2:.3f}")
+        print(f"{target_col} prediction {label_text}: RMSE = {eta_rmse:.3f}")
 
         plt.figure(figsize=(7, 6))
         plt.scatter(y_test, y_pred, s=40, alpha=0.7, color="tab:blue")
@@ -187,7 +206,7 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         plt.plot([min_v, max_v], [min_v, max_v], "r--", lw=1.5, label="1:1 line")
         plt.xlabel(f"Actual {target_col}", fontsize=14)
         plt.ylabel(f"Predicted {target_col}", fontsize=14)
-        plt.title(f"{regime_name}: {target_col} predicted vs actual", fontsize=16)
+        plt.title(f"{regime_name}: {target_col} predicted vs actual ({label_text})", fontsize=16)
         plt.grid(alpha=0.25)
         plt.legend(fontsize=12)
         plt.xticks(fontsize=11)
@@ -308,4 +327,5 @@ def run_analysis(feature_cols=None, regime_name="controlled", csv_path=CSV_PATH,
         "target_col": target_col,
         "selected_features": selected_features,
         "cluster_labels": work["Cluster_Label"].values,
+        "include_cluster_label": include_cluster_label,
     }

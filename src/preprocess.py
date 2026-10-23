@@ -23,6 +23,8 @@ from scipy import stats
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+from matplotlib.patches import Rectangle
+
 
 def norm(s):
     return "".join(ch for ch in str(s).lower() if ch.isalnum())
@@ -168,6 +170,7 @@ def plot_variable_distributions(df, columns=None, title="Variable Distributions"
     plt.tight_layout()
     plt.show()
 
+
 def plot_correlation_matrix(df, cols=None, title="Correlation Matrix"):
     if cols is None:
         cols = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -188,13 +191,18 @@ def plot_correlation_matrix(df, cols=None, title="Correlation Matrix"):
         fmt=".2f",
         linewidths=0.5,
         cbar=True,
-        annot_kws={"fontsize": 18},   # only the number font size
+        annot_kws={"fontsize": 18},
     )
 
-    # leave the rest of the plot styling alone
+    # draw thick border between the last non-ETAU variable and ETAU
+    # ETAU is appended last, so this in effect separates "NES" and "ETAU"
+    boundary = len(cols) - 1
+    ax.axvline(x=boundary, color="black", linewidth=3, zorder=10)
+    ax.axhline(y=boundary, color="black", linewidth=3, zorder=10)
+
     ax.set_xticklabels(ax.get_xticklabels(), fontsize=12)
     ax.set_yticklabels(ax.get_yticklabels(), fontsize=12)
-    plt.title(title, fontsize=30)
+    plt.title(title, fontsize=16)
     plt.tight_layout()
     plt.show()
 
