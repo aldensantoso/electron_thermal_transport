@@ -184,44 +184,54 @@ def run_analysis(
         )
         rf.fit(X_model_train, y_train)
 
-        y_pred = rf.predict(X_model_test)
-        eta_r2 = r2_score(y_test, y_pred)
-        eta_rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+    y_pred = rf.predict(X_model_test)
+    eta_r2 = r2_score(y_test, y_pred)
+    eta_rmse = np.sqrt(mean_squared_error(y_test, y_pred))
 
-        n = len(y_test)
-        k = X_model_train.shape[1]  # actual number of predictors passed to the model
+    # OLS fit line through the actual-vs-predicted scatter
+    slope, intercept = np.polyfit(y_test, y_pred, 1)
+    fit_x = np.linspace(y_test.min(), y_test.max(), 200)
+    fit_y = slope * fit_x + intercept
+
+    # adjusted R²
+    n = len(y_test)
+    k = X_model_train.shape[1]
+    if n - k - 1 > 0:
         adjusted_r2 = 1 - ((1 - eta_r2) * (n - 1) / (n - k - 1))
+    else:
+        adjusted_r2 = np.nan
 
-        print(f"R-squared:          {eta_r2:.4f}")
-        print(f"Adjusted R-squared: {adjusted_r2:.4f}")
+    plt.figure(figsize=(7, 6))
+    plt.scatter(y_test, y_pred, s=40, alpha=0.7, color="tab:blue", label="Predictions")
 
-        label_text = "with cluster label" if include_cluster_label else "without cluster label"
-        print(f"\n{target_col} prediction {label_text}: R² = {eta_r2:.3f}")
-        print(f"{target_col} prediction {label_text}: RMSE = {eta_rmse:.3f}")
+    # perfect prediction line
+    min_v = min(y_test.min(), y_pred.min())
+    max_v = max(y_test.max(), y_pred.max())
+    plt.plot([min_v, max_v], [min_v, max_v], "r--", lw=1.5, label="1:1 line")
 
-        plt.figure(figsize=(7, 6))
-        plt.scatter(y_test, y_pred, s=40, alpha=0.7, color="tab:blue")
-        min_v = min(y_test.min(), y_pred.min())
-        max_v = max(y_test.max(), y_pred.max())
-        plt.plot([min_v, max_v], [min_v, max_v], "r--", lw=1.5, label="1:1 line")
-        plt.xlabel(f"Actual {target_col}", fontsize=14)
-        plt.ylabel(f"Predicted {target_col}", fontsize=14)
-        plt.title(f"{regime_name}: {target_col} predicted vs actual ({label_text})", fontsize=16)
-        plt.grid(alpha=0.25)
-        plt.legend(fontsize=12)
-        plt.xticks(fontsize=11)
-        plt.yticks(fontsize=11)
-        plt.text(
-            0.02, 0.98,
-            f"R² = {eta_r2:.3f}\nRMSE = {eta_rmse:.3f}",
-            transform=plt.gca().transAxes,
-            va="top",
-            ha="left",
-            fontsize=12,
-            bbox=dict(boxstyle="round,pad=0.35", facecolor="white", alpha=0.9),
-        )
-        plt.tight_layout()
-        plt.show()
+    # best-fit regression line through points
+    plt.plot(fit_x, fit_y, "tab:green", lw=2, label=f"Fit line: y = {slope:.3f}x + {intercept:.3f}")
+
+    plt.xlabel(f"Actual {target_col}", fontsize=14)
+    plt.ylabel(f"Predicted {target_col}", fontsize=14)
+    plt.title(f"{regime_name}: {target_col} predicted vs actual", fontsize=16)
+    plt.grid(alpha=0.25)
+    plt.legend(fontsize=11)
+    plt.xticks(fontsize=11)
+    plt.yticks(fontsize=11)
+
+    plt.text(
+        0.02, 0.98,
+        f"R² = {eta_r2:.3f}\nAdj-R² = {adjusted_r2:.3f}\nRMSE = {eta_rmse:.3f}\nSlope = {slope:.3f}",
+        transform=plt.gca().transAxes,
+        va="top",
+        ha="left",
+        fontsize=11,
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", alpha=0.9),
+    )
+
+    plt.tight_layout()
+    plt.show()
 
     # PCA uses the same train-only clustering logic, but applied to the full dataframe
     X_full_scaled = scaler.transform(X)
@@ -298,7 +308,7 @@ def run_analysis(
     ax.set_ylabel(f"PC 2 ({explained[1]:.1f}% variance)")
     ax.set_title(f"{regime_name}: PCA1 vs PCA2, colored by PC3 ({total_var:.1f}% total variance preserved)")
     ax.grid(alpha=0.2)
-    plt.colorbar(ax.collections[0], ax=ax, label="PC3")
+    plt.colorbar(ax.collections[0], ax=ax, label=f"PC3 ({pca.explained_variance_ratio_[2] * 100:.1f}% variance)")
     plt.tight_layout()
     plt.legend()
     plt.show()
