@@ -5,7 +5,8 @@ all the column names are here, maps different variable names throughout the proj
 
 from pathlib import Path
 
-PROJECT_ROOT = Path("/Users/aldensantoso/Documents/plasma_research/ML Project").resolve()
+# repo root = the folder that contains src/ (works wherever the repo is cloned)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 SAV_PATH = PROJECT_ROOT / "data" / "APRIL21.SAV"

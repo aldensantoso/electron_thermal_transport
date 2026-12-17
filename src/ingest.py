@@ -69,10 +69,8 @@ def merge_mp_tr(mp_filepath, tr_filepath, destination_path=None):
 
 def clean_combined_csv(in_csv=None, out_csv=None):
     if in_csv is None:
-        in_csv = (
-            "/Users/aldensantoso/Documents/plasma_research/ML"
-            " Project/combined_plasma_data_clean.csv"
-        )
+        from src.config import PROJECT_ROOT
+        in_csv = str(PROJECT_ROOT / "combined_plasma_data_clean.csv")
     if out_csv is None:
         out_csv = in_csv.replace(".csv", "_clean.csv")
 

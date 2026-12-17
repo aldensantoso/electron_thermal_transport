@@ -13,7 +13,7 @@ from sklearn.ensemble import RandomForestRegressor
 
 
 
-CSV_PATH = "/Users/aldensantoso/Documents/plasma_research/ML Project/combined_plasma_data_clean_clean.csv"
+from src.config import CSV_PATH  # repo-relative path to combined_plasma_data_clean_clean.csv
 
 def _norm(s):
     return "".join(ch for ch in str(s).lower() if ch.isalnum())
